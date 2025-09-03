@@ -33,15 +33,21 @@ public class TelaProdutos {
     private ProdutoController produtoController;
     private Map<String, String> mapeamentoImagens;
     private Cliente cliente;
+    private TelaCarrinho telaCarrinho;
+    private Label labelContadorCarrinho;
 
     public TelaProdutos(Stage stage, Cliente cliente) {
         this.stage = stage;
         this.clienteLogado = cliente;
         this.produtoController = new ProdutoController();
         this.mapeamentoImagens = new HashMap<>();
-        this.cliente = Sessao.getClienteLogado(); 
+        this.cliente = Sessao.getClienteLogado();
+        this.labelContadorCarrinho = new Label();
+        this.labelContadorCarrinho.setStyle("-fx-background-color: #E74C3C; -fx-text-fill: white; -fx-font-size: 12; " +
+                                          "-fx-font-weight: bold; -fx-min-width: 20; -fx-min-height: 20; " +
+                                          "-fx-background-radius: 10; -fx-alignment: center;");
+        this.labelContadorCarrinho.setVisible(false);
         
-        // Inicializar o mapeamento de imagens apenas para alguns produtos principais
         inicializarMapeamentoImagensLimitado();
     }
 
@@ -195,13 +201,14 @@ public class TelaProdutos {
 
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
-        if (cliente != null) {
-        Label nomeUsuario = new Label("Olá, " + cliente.getNome() + "!");
-        nomeUsuario.setStyle("-fx-text-fill: white; -fx-font-weight: bold;");
-        navbar.getChildren().add(nomeUsuario);
-    }
-    
         
+        // Exibir nome do usuário se estiver logado
+        if (cliente != null) {
+            Label nomeUsuario = new Label("Olá, " + cliente.getNome() + "!");
+            nomeUsuario.setStyle("-fx-text-fill: white; -fx-font-weight: bold;");
+            navbar.getChildren().add(nomeUsuario);
+        }
+    
         // Links de navegação
         HBox linksContainer = new HBox(20);
         linksContainer.setAlignment(Pos.CENTER_RIGHT);
@@ -210,23 +217,43 @@ public class TelaProdutos {
         Button btnSobre = criarBotaoNav("Sobre");
         Button btnContato = criarBotaoNav("Contato");
         
+        // Ícone do carrinho com contador
+        StackPane containerCarrinho = new StackPane();
+        Button btnCarrinho = new Button("🛒");
+        btnCarrinho.setStyle("-fx-background-color: transparent; -fx-text-fill: white; -fx-font-size: 16; " +
+                          "-fx-border: none; -fx-cursor: hand; -fx-padding: 8;");
+        btnCarrinho.setOnMouseEntered(e -> btnCarrinho.setStyle("-fx-background-color: #8B5A2B; -fx-text-fill: white; -fx-font-size: 16; -fx-padding: 8; -fx-background-radius: 5;"));
+        btnCarrinho.setOnMouseExited(e -> btnCarrinho.setStyle("-fx-background-color: transparent; -fx-text-fill: white; -fx-font-size: 16; -fx-padding: 8;"));
+        
+        containerCarrinho.getChildren().addAll(btnCarrinho, labelContadorCarrinho);
+        StackPane.setAlignment(labelContadorCarrinho, Pos.TOP_RIGHT);
+        StackPane.setMargin(labelContadorCarrinho, new Insets(-5, -5, 0, 0));
+
         // Ícone de perfil
         Button btnPerfil = new Button("👤");
         btnPerfil.setStyle("-fx-background-color: transparent; -fx-text-fill: white; -fx-font-size: 16; " +
                           "-fx-border: none; -fx-cursor: hand; -fx-padding: 8;");
         btnPerfil.setOnMouseEntered(e -> btnPerfil.setStyle("-fx-background-color: #8B5A2B; -fx-text-fill: white; -fx-font-size: 16; -fx-padding: 8; -fx-background-radius: 5;"));
         btnPerfil.setOnMouseExited(e -> btnPerfil.setStyle("-fx-background-color: transparent; -fx-text-fill: white; -fx-font-size: 16; -fx-padding: 8;"));
-        
-        linksContainer.getChildren().addAll(btnHome, btnSobre, btnContato, btnPerfil);
-        
+
+        linksContainer.getChildren().addAll(btnHome, btnSobre, btnContato, containerCarrinho, btnPerfil);
+
         navbar.getChildren().addAll(spacer, linksContainer);
-        
-        // Eventos dos botoes
+
+        // Eventos dos botões
         btnHome.setOnAction(e -> {
             TelaProdutos telaProdutos = new TelaProdutos(stage);
             telaProdutos.mostrar();
         });
         
+        // Evento do botão do carrinho
+        btnCarrinho.setOnAction(e -> {
+            if (telaCarrinho == null) {
+                telaCarrinho = new TelaCarrinho(stage, labelContadorCarrinho);
+            }
+            telaCarrinho.mostrar();
+        });
+
         btnPerfil.setOnAction(e -> {
             if (clienteLogado != null) {
                 new TelaPerfil(stage, clienteLogado).mostrar();
@@ -250,7 +277,7 @@ public class TelaProdutos {
         card.setPadding(new Insets(15));
         card.setStyle("-fx-background-color: white; -fx-background-radius: 10; " +
                      "-fx-border-color: #D2B48C; -fx-border-radius: 10; -fx-border-width: 1; " +
-                     "-fx-effect: dropshadow(three-pass-box, rgba(0,0,0,0.1), 5, 0, 0, 2);");
+                     "-fx-effect: dropshadow(three-pass-box, rgba(0,0,0,0.1), 5, 0, 0, 2;");
         card.setMinWidth(200);
         card.setMaxWidth(200);
         card.setMinHeight(250);
@@ -271,11 +298,14 @@ public class TelaProdutos {
         Label preco = new Label(String.format("R$ %.2f", produto.getPreco()));
         preco.getStyleClass().add("preco-produto");
 
-        // Botão de adicionar ao carrinho, carrinho ainda em processo
+        // Botão de adicionar ao carrinho
         Button btnAdicionar = new Button("Adicionar");
         btnAdicionar.getStyleClass().add("btn-adicionar");
         btnAdicionar.setOnAction(e -> {
-            System.out.println("✅ " + produto.getNome() + " adicionado ao carrinho!");
+            if (telaCarrinho == null) {
+                telaCarrinho = new TelaCarrinho(stage, labelContadorCarrinho);
+            }
+            telaCarrinho.adicionarProdutoAoCarrinho(produto);
             mostrarAlerta("Sucesso", produto.getNome() + " adicionado ao carrinho!");
         });
 
@@ -313,6 +343,18 @@ public class TelaProdutos {
         placeholder.getChildren().add(textoEmoji);
 
         return new ImageView(); // apenas placeholder visual
+    }
+    
+    private void atualizarContadorCarrinho() {
+        if (telaCarrinho != null) {
+            int quantidade = telaCarrinho.getQuantidadeProdutos();
+            labelContadorCarrinho.setText(quantidade > 0 ? String.valueOf(quantidade) : "");
+            labelContadorCarrinho.setVisible(quantidade > 0);
+        }
+    }
+    
+    public TelaCarrinho getTelaCarrinho() {
+        return telaCarrinho;
     }
     
     private void mostrarAlerta(String titulo, String mensagem) {
